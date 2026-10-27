@@ -8,5 +8,4 @@ source env/bin/activate
 pip install pycryptodome
 pip install pyserial
 
-=======
 echo 'Enter env with: . env/bin/activate'
