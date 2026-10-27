@@ -1,0 +1,8 @@
+*.elf
+*.bin
+*.hex
+*.swp
+.pio
+.vscode
+
+__pycache__
