@@ -3,8 +3,17 @@
 #include <RadioLib.h>
 #include "maybe_aes.h"
 
+// change if using >1 motion sensor
+#define SENSOR_ID 0x35
+
+// different sensor states
+#define STATE_PING_NO_MOTION   0x00
+#define STATE_PING_WITH_MOTION 0x01
+#define STATE_MOTION           0x03
+
 // PB5 maps directly to standard pin naming patterns or PB5 macro
 #define LED_PIN PB5 
+#define PIR_PIN PA0
 
 // The Wio-E5 uses an internal STM32WL sub-GHz radio interface
 STM32WLx radio = new STM32WLx_Module();
@@ -24,34 +33,23 @@ static const Module::RfSwitchMode_t rfswitch_table[] = {
 #pragma pack(push, 1)
 struct Message{
     char eyecatcher[2];    // 0-1
-    uint8_t battery_mv[2]; // 2-3
-    uint8_t seq_number[3]; // 4-6
-    uint8_t command;       // 7
-    char payload[8];       // 8-15
+    uint8_t seq_number[3]; // 2-4
+    uint8_t sensor_id;     // 5
+    uint8_t battery_mv[2]; // 6-7
+    uint8_t state;         // 8
+    char pad[7];       // 9-15
 };
 #pragma pack(pop)
 
 __ALIGN_BEGIN Message message __ALIGN_END;
 
-uint32_t seq_number = 0;
+static uint32_t seq_number = 0;
+static volatile bool pirTriggered = false;
 
 #ifdef HAS_GENERATED_AES
 CRYP_HandleTypeDef hcryp;
 #endif
 
-static void init_message() {
-    memset(&message, 0, sizeof(message));
-    message.eyecatcher[0] = 'W';
-    message.eyecatcher[1] = 'A';
-    message.command = 1;
-    message.payload[0] = 'W';
-    message.payload[1] = 'i';
-    message.payload[2] = 'o';
-    message.payload[3] = 'T';
-    message.payload[4] = 'e';
-    message.payload[5] = 's';
-    message.payload[6] = '2';
-}
 
 static void fail() {
     while (true)
@@ -62,6 +60,15 @@ static void fail() {
         delay(100);
     }
 }
+
+
+static void init_message() {
+    memset(&message, 0, sizeof(message));
+    message.eyecatcher[0] = 'W';
+    message.eyecatcher[1] = 'A';
+    message.sensor_id = SENSOR_ID;
+}
+
 
 static void init_hardware_aes(void) {
 #ifdef HAS_GENERATED_AES
@@ -83,35 +90,8 @@ static void init_hardware_aes(void) {
 #endif
 }
 
-#ifdef HAS_GENERATED_AES
-static HAL_StatusTypeDef encrypt_message(uint8_t* ciphertext) {
-    init_hardware_aes();
-    return HAL_CRYP_Encrypt(
-        &hcryp, 
-        (uint32_t*)&message,  // Safe to cast due to memory alignment
-        16, 
-        (uint32_t*)ciphertext, 
-        100
-    );
-}
-#endif
 
-static uint16_t read_battery_voltage_mv() {
-    // analogRead(AVREF) automatically enables VREFEN, reads Channel 13, and shuts it down.
-    int adc_raw = analogRead(AVREF);
-
-    if (adc_raw == 0) return 0;
-
-    // (VREF_CAL_VOLTAGE * Max_ADC_Value) / Measured_ADC_Value
-    // 1200mV is the nominal internal VREFINT baseline value.
-    uint32_t vdd_mv = (1224 * 1023) / adc_raw; 
-
-    return (uint16_t)vdd_mv; 
-}
-
-void setup() {
-    init_message();
-
+static void init_low_power() {
     // Here were are trying to avoid floating digital pins
     // from drifting into a power-inefficient state.  Reommended
     // online but I have not confirmed that it's needed.
@@ -122,11 +102,12 @@ void setup() {
     pinMode(PB3, INPUT_ANALOG);
     pinMode(PB4, INPUT_ANALOG);
 
-    pinMode(LED_PIN, OUTPUT);
-
     // Initialize low power system
     LowPower.begin();
+}
 
+
+static void init_lora_radio() {
     // 1. Assign the RF switch configuration (MUST be done before begin)
     radio.setRfSwitchTable(rfswitch_pins, rfswitch_table);
 
@@ -142,6 +123,44 @@ void setup() {
     }
 }
 
+
+static void pirISR() {
+    pirTriggered = true;
+}
+
+
+void setup() {
+    init_message();
+
+    pinMode(LED_PIN, OUTPUT);
+
+    init_low_power();
+
+    // Configure the PIR pin as input. 
+    // AM312 drives the pin HIGH on motion, so an internal pull-down ensures stability.
+    pinMode(PIR_PIN, INPUT_PULLDOWN);
+
+    // Attach the external interrupt to wake the MCU on a RISING edge (motion started)
+    LowPower.attachInterruptWakeup(PIR_PIN, pirISR, RISING);
+
+    init_lora_radio();
+}
+
+
+static uint16_t read_battery_voltage_mv() {
+    // analogRead(AVREF) automatically enables VREFEN, reads Channel 13, and shuts it down.
+    int adc_raw = analogRead(AVREF);
+
+    if (adc_raw == 0) return 0;
+
+    // (VREF_CAL_VOLTAGE * Max_ADC_Value) / Measured_ADC_Value
+    // 1200mV is the nominal internal VREFINT baseline value.
+    uint32_t vdd_mv = (1224 * 1023) / adc_raw; 
+
+    return (uint16_t)vdd_mv; 
+}
+
+
 static void populate_message() {
     const uint16_t battery_mv = read_battery_voltage_mv();
     message.battery_mv[0] = battery_mv >> 8;
@@ -150,7 +169,29 @@ static void populate_message() {
     message.seq_number[1] = (seq_number >> 8) & 0xFF;
     message.seq_number[2] = seq_number & 0xFF;
     ++seq_number;
+    if (pirTriggered) {
+        pirTriggered = false;
+        message.state = STATE_MOTION;
+    } else if (digitalRead(PIR_PIN)) {
+        message.state = STATE_PING_WITH_MOTION;
+    } else {
+        message.state = STATE_PING_NO_MOTION;
+    }
 }
+
+#ifdef HAS_GENERATED_AES
+static HAL_StatusTypeDef encrypt_message(uint8_t* ciphertext) {
+    init_hardware_aes();
+    return HAL_CRYP_Encrypt(
+        &hcryp, 
+        (uint32_t*)&message,  // Safe to cast due to memory alignment
+        16, 
+        (uint32_t*)ciphertext, 
+        100
+    );
+}
+#endif
+
 
 void loop() {
     // LED on and off as a quick ping
@@ -169,7 +210,6 @@ void loop() {
         radio.transmit((uint8_t*)(&message), sizeof(message));
 #endif
 
-    // 3. CRITICAL: Force the radio into deep sleep mode
     // Passing 'true' puts the internal SX126x chip into its lowest power sleep state
     radio.sleep(true);
 
