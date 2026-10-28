@@ -28,7 +28,7 @@ static const Module::RfSwitchMode_t rfswitch_table[] = {
 };
     
 
-void LoRAHeader::init(uint8_t sensor_id, uint16_t struct_size) {
+void LoRAHeader::init(SensorType sensor_id, uint16_t struct_size) {
     memset(this, 0, struct_size);
     this->eyecatcher[0] = 'W';
     this->eyecatcher[1] = 'A';

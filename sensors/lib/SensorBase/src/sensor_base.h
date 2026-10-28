@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <RadioLib.h>
 #include <stdint.h>
+#include "sensor_defs.h"
 
 // This can be overriden with -D lines in your compiler flags
 #ifndef INITIAL_DELAY_MS
@@ -41,10 +42,10 @@
 struct LoRAHeader{
     char eyecatcher[2];    // 0-1
     uint8_t seq_number[3]; // 2-4
-    uint8_t sensor_id;     // 5
+    SensorType sensor_id;  // 5
     uint8_t battery_mv[2]; // 6-7
 
-    void init(uint8_t sensor_id, uint16_t struct_size);
+    void init(SensorType sensor_id, uint16_t struct_size);
     void populate(uint16_t battery_mv, uint32_t seq_number);
 };
 #pragma pack(pop)
