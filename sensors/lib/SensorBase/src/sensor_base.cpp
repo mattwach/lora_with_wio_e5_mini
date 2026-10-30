@@ -1,7 +1,6 @@
 #include "sensor_base.h"
 #include <Arduino.h>
 #include <STM32LowPower.h>
-#include "maybe_aes.h"
 
 #define LED_PIN PB5 
 
@@ -98,16 +97,15 @@ static inline void init_hardware_aes(SensorBase* base) {
     __HAL_RCC_AES_CLK_ENABLE();
 
     // 2. Configure the hardware engine
-    CRYP_HandleTypeDef hcryp = &(base->hcryp);
-    hcryp->Instance = AES;
-    hcryp->Init.DataType = CRYP_DATATYPE_8B;       // CHANGED: Tell STM32 to accept byte-swapped array formatting
-    hcryp->Init.KeySize = CRYP_KEYSIZE_128B;        
-    hcryp->Init.pKey = (uint32_t *)pKeyAES;         // Safe to cast because of __ALIGN_BEGIN
-    hcryp->Init.Algorithm = CRYP_AES_ECB;           
-    hcryp->Init.DataWidthUnit = CRYP_DATAWIDTHUNIT_BYTE;
-    hcryp->Init.KeyIVConfigSkip = CRYP_KEYIVCONFIG_ALWAYS;
+    base->hcryp.Instance = AES;
+    base->hcryp.Init.DataType = CRYP_DATATYPE_8B;       // CHANGED: Tell STM32 to accept byte-swapped array formatting
+    base->hcryp.Init.KeySize = CRYP_KEYSIZE_128B;        
+    base->hcryp.Init.pKey = (uint32_t *)pKeyAES;         // Safe to cast because of __ALIGN_BEGIN
+    base->hcryp.Init.Algorithm = CRYP_AES_ECB;           
+    base->hcryp.Init.DataWidthUnit = CRYP_DATAWIDTHUNIT_BYTE;
+    base->hcryp.Init.KeyIVConfigSkip = CRYP_KEYIVCONFIG_ALWAYS;
 
-    if (HAL_CRYP_Init(hcryp) != HAL_OK) {
+    if (HAL_CRYP_Init(&(base->hcryp)) != HAL_OK) {
         fail();
     }
 #endif
@@ -134,12 +132,16 @@ void SensorBase::update_header(LoRAHeader *header) {
 
 
 #ifdef HAS_GENERATED_AES
-static HAL_StatusTypeDef encrypt_message(uint8_t* ciphertext, size_t len) {
-    init_hardware_aes();
+static HAL_StatusTypeDef encrypt_message(
+    SensorBase *base,
+    const uint8_t* message,
+    uint8_t* ciphertext,
+    size_t len) {
+    init_hardware_aes(base);
     const uint16_t encrypted_len = ((len + 15) / 16) * 16;
     return HAL_CRYP_Encrypt(
-        &hcryp, 
-        (uint32_t*)&message,  // Safe to cast due to memory alignment
+        &(base->hcryp), 
+        (uint32_t*)message,  // Safe to cast due to memory alignment
         encrypted_len, 
         (uint32_t*)ciphertext, 
         100
@@ -155,11 +157,11 @@ void SensorBase::transmit_and_sleep(const uint8_t* message, size_t len) {
 
 #ifdef HAS_GENERATED_AES
     uint8_t __attribute__((aligned(4))) ciphertext[MAX_CIPHERTEXT_LEN]; 
-    if (encrypt_message(ciphertext, len) == HAL_OK) {
-        self->radio.transmit(ciphertext, sizeof(ciphertext));
+    if (encrypt_message(this, message, ciphertext, len) == HAL_OK) {
+        this->radio.transmit(ciphertext, sizeof(ciphertext));
     }
 #else
-    this->radio.transmit((uint8_t*)(&message), len);
+    this->radio.transmit((uint8_t*)(message), len);
 #endif
 
     ++this->seq_number;

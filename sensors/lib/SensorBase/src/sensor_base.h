@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <RadioLib.h>
 #include <stdint.h>
+#include "maybe_aes.h"
 #include "sensor_defs.h"
 
 // This can be overriden with -D lines in your compiler flags
