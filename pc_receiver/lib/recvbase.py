@@ -63,7 +63,7 @@ class Message:
       f'{self.timestamp}:',
       f'    rssi: {self.rssi} snr: {self.snr}',
       f'    seq_nmber: {self.seq_number}',
-      f'    sensor_type: {self.sensor_type} sensor_index: {sensor_index}',
+      '    sensor_type: 0x%02X sensor_index: %d' % (self.sensor_type, self.sensor_index),
       f'    battery_mv: {self.battery_mv}',
     ))
 
@@ -96,7 +96,7 @@ def init_serial():
   print(f'Connected to {SERIAL_PORT} at {BAUD_RATE} baud.\n')
       
   # Test communication
-  send_at_command(ser, 'AT', '+AT: OK')
+  _send_at_command(ser, 'AT', '+AT: OK')
 
   # Configure for P2P
   _send_at_command(ser, 'AT+MODE=TEST', '+MODE: TEST')
@@ -138,42 +138,47 @@ def _process_hex_response(message, hex_response):
     raise UnexpectedReplyError('expected WA from an eyecatcher')
 
   message.seq_number = int.from_bytes(bin_response[2:5])
-  sensor_id = int.from_bytes(bin_response[5])
+  sensor_id = int(bin_response[5])
   message.sensor_type = sensor_id & 0xF0
   message.sensor_index = sensor_id & 0x0F
   message.battery_mv = int.from_bytes(bin_response[6:8])
   message.extra_bytes = bin_response[8:]
 
 
-def _process_line(line):
+def _process_line(message, line):
   '''Process an async message from the Wio-E5.'''
-  message = Message()
-  message.timestamp = datetime.datetime.now()
-
   tokens = line.split()
   if (len(tokens) < 3) or (tokens[0] != '+TEST:'):
       raise UnexpectedLineError(f'[Ignoring Unknown Response]: {line}')
 
   if tokens[1].startswith('LEN:') and len(tokens) == 4:
     _process_rssi_and_snr(message, tokens[2], tokens[3])
+    return False
   elif tokens[1] == 'RX' and len(tokens) == 3:
     _process_hex_response(message, tokens[2])
+    return True
   else:
       raise UnexpectedLineError(f'[Ignoring Unexpected Message Format]: {line}')
 
 
 def listen(ser):
+  message = Message()
+  while True:
     try:
       line = ser.readline()
       if not line:
         print('60 seconds passed with no data')
         return None
-      elif line.endswith('\n'):
-        return _process_line(
-            ser.readline().decode('utf-8', errors='ignore').strip()
-        )
+      elif line.endswith(b'\n'):
+        if not message.timestamp:
+          message.timestamp = datetime.datetime.now()
+        if _process_line(
+            message,
+            line.decode('utf-8', errors='ignore').strip()):
+          return message
       else:
         raise IncompleteLineError(f'incomplete line received: {line}')
     except Error as e:
       print(f'{datetime.datetime.now()} ignoring packet: {e}')
       return None
+

@@ -12,7 +12,7 @@ def main():
   print('Listening for packets... Press Ctrl+C to exit.\n' + '='*50)
 
   while True:
-    message = recv_base.listen(ser)
+    message = recvbase.listen(ser)
     if message:
       print(message)
 
