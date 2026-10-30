@@ -56,10 +56,11 @@ class ValidationError(enum.Enum):
   BAD_EYECATCHER = 1
   BATTERY_MV_TOO_LOW = 2
   BATTERY_MV_TOO_HIGH = 3
-  SEQUENCE_NUMBER_TOO_LOW = 4
-  SEQUENCE_NUMBER_TOO_HIGH = 5
-  UNKNOWN_SENSOR_STATE = 6
-  UNKNOWN_SENSOR_TYPE = 7
+  MISSING_SENSOR_STATE = 4
+  SEQUENCE_NUMBER_TOO_LOW = 5
+  SEQUENCE_NUMBER_TOO_HIGH = 6
+  UNKNOWN_SENSOR_STATE = 7
+  UNKNOWN_SENSOR_TYPE = 8
 
 class SensorType(enum.Enum):
   '''Known sensor types.  The source of truth for this enum is in sensor_defs.h'''
@@ -159,6 +160,8 @@ class Message:
     if self.sensor_type == SensorType.MOTION:
       try:
         self.state = SensorState(bin_response[8])
+      except IndexError:
+        errors.append(ValidationError.MISSING_SENSOR_STATE)
       except ValueError:
         errors.append(ValidationError.UNKNOWN_SENSOR_STATE)
 
