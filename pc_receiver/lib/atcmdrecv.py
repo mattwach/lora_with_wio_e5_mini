@@ -107,7 +107,7 @@ class Message:
 
     validation_errors = self._process(bin_response, last_seq_dict)
     if validation_errors:
-      raise UnexpectedReplyError(f'packet failed to validate: {validation_errors}')
+      raise UnexpectedReplyError(f'{bin_response.hex()} failed to validate: {validation_errors}')
 
   def _process(self, bin_response, last_seq_dict):
     '''Returns a list of validation errors, an empty list if none found'''
@@ -232,10 +232,10 @@ class ATCommandReceiver:
       raise UnexpectedLineError(f'[Ignoring Unknown Response]: {line}')
 
     if tokens[1].startswith('LEN:') and len(tokens) == 4:
-      message.process_rssi_and_snr(message, tokens[2], tokens[3])
+      message.process_rssi_and_snr(tokens[2], tokens[3])
       return False
     elif tokens[1] == 'RX' and len(tokens) == 3:
-      message.process_hex_response(tokens[2])
+      message.process_hex_response(tokens[2], self.last_seqence_dict)
       self.last_seqence_dict[message.sensor_id] = message.seq_number
       return True
     else:
