@@ -58,13 +58,21 @@ class ValidationError(enum.Enum):
   BATTERY_MV_TOO_HIGH = 3
   SEQUENCE_NUMBER_TOO_LOW = 4
   SEQUENCE_NUMBER_TOO_HIGH = 5
-  UNKNOWN_SENSOR_TYPE = 6
+  UNKNOWN_SENSOR_STATE = 6
+  UNKNOWN_SENSOR_TYPE = 7
 
-class SensorTypes(enum.Enum):
+class SensorType(enum.Enum):
   '''Known sensor types.  The source of truth for this enum is in sensor_defs.h'''
+  UNKNOWN = 0x100
   PING = 0x00
-  UNKNOWN = 0x01
   MOTION = 0x10
+
+class SensorState(enum.Enum):
+  '''Known SensorState values from sensor_defs.h'''
+  UNUSED = 0x100
+  PING = 0x00
+  MOTION_STARTED = 0x01
+  MOTION_HELD = 0x02
 
 class Message:
   '''Can deseralize AT response messages into structured data.'''
@@ -79,9 +87,12 @@ class Message:
     # These are part of LoRAHeader, defined in sensors/lib/SensorBase/sensor_base.h
     self.sensor_id = 0
     self.seq_number = 0
-    self.sensor_type = SensorTypes.UNKNOWN
+    self.sensor_type = SensorType.UNKNOWN
     self.sensor_index = 0
     self.battery_mv = 0
+
+    # not always used
+    self.state = SensorState.UNUSED
 
   def process_rssi_and_snr(self, rssi, snr):
     '''Process an RSSI, SNR string message.'''
@@ -105,11 +116,11 @@ class Message:
           f'When using AES, responses must be a multiple of 16 bytes: {hex_response}')
       bin_response = cipher.decrypt(bin_response)
 
-    validation_errors = self._process(bin_response, last_seq_dict)
+    validation_errors = self._process_bin_response(bin_response, last_seq_dict)
     if validation_errors:
       raise UnexpectedReplyError(f'{bin_response.hex()} failed to validate: {validation_errors}')
 
-  def _process(self, bin_response, last_seq_dict):
+  def _process_bin_response(self, bin_response, last_seq_dict):
     '''Returns a list of validation errors, an empty list if none found'''
     errors = []
 
@@ -134,7 +145,7 @@ class Message:
     self.sensor_index = self.sensor_id & 0x0F
 
     try:
-      self.sensor_type = SensorTypes(self.sensor_id & 0xF0)
+      self.sensor_type = SensorType(self.sensor_id & 0xF0)
     except ValueError:
       errors.append(ValidationError.UNKNOWN_SENSOR_TYPE)
 
@@ -144,19 +155,30 @@ class Message:
     elif self.battery_mv > MAX_BATTERY_MV:
       errors.append(ValidationError.BATTERY_MV_TOO_HIGH)
 
+    # later, me might need to use 'in'
+    if self.sensor_type == SensorType.MOTION:
+      try:
+        self.state = SensorState(bin_response[8])
+      except ValueError:
+        errors.append(ValidationError.UNKNOWN_SENSOR_STATE)
+
     return errors
 
 
   def __str__(self):
     '''Returns a human-readable string representation of a message.'''
-    return '\n'.join((
+    lines = [
       f'{self.timestamp}:',
       f'    rssi: {self.rssi} snr: {self.snr}',
       f'    seq_nmber: {self.seq_number}',
       f'    sensor_type: {self.sensor_type} sensor_index: {self.sensor_index}',
       f'    battery_mv: {self.battery_mv}',
-    ))
+    ]
 
+    if self.sensor_type == SensorType.MOTION:
+      lines.append(f'    state: {self.state}')
+
+    return '\n'.join(lines)
 
 class ATCommandReceiver:
   '''Helper class for communicating with a Wio-E5 mini via its serial AT inferface.'''
