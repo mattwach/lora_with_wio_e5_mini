@@ -17,7 +17,7 @@ __ALIGN_BEGIN PingSensor message __ALIGN_END;
 static SensorBase base;
 
 void setup() {
-    message.header.init(SensorType::Motion | SENSOR_INDEX, sizeof(message));
+    message.header.init(SensorType::Ping | SENSOR_INDEX, sizeof(message));
     base.init();
 }
 

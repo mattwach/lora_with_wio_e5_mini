@@ -153,7 +153,7 @@ class Message:
       f'{self.timestamp}:',
       f'    rssi: {self.rssi} snr: {self.snr}',
       f'    seq_nmber: {self.seq_number}',
-      f'    sensor_type: 0x{self.sensor_type:02X} sensor_index: {self.sensor_index}',
+      f'    sensor_type: {self.sensor_type} sensor_index: {self.sensor_index}',
       f'    battery_mv: {self.battery_mv}',
     ))
 
