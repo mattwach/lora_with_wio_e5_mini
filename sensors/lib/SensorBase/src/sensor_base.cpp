@@ -136,9 +136,9 @@ static HAL_StatusTypeDef encrypt_message(
     SensorBase *base,
     const uint8_t* message,
     uint8_t* ciphertext,
-    size_t len) {
+    size_t len,
+    size_t encrypted_len) {
     init_hardware_aes(base);
-    const uint16_t encrypted_len = ((len + 15) / 16) * 16;
     return HAL_CRYP_Encrypt(
         &(base->hcryp), 
         (uint32_t*)message,  // Safe to cast due to memory alignment
@@ -157,8 +157,9 @@ void SensorBase::transmit_and_sleep(const uint8_t* message, size_t len) {
 
 #ifdef HAS_GENERATED_AES
     uint8_t __attribute__((aligned(4))) ciphertext[MAX_CIPHERTEXT_LEN]; 
-    if (encrypt_message(this, message, ciphertext, len) == HAL_OK) {
-        this->radio.transmit(ciphertext, sizeof(ciphertext));
+    const uint16_t encrypted_len = ((len + 15) / 16) * 16;
+    if (encrypt_message(this, message, ciphertext, len, encrypted_len) == HAL_OK) {
+        this->radio.transmit(ciphertext, encrypted_len);
     }
 #else
     this->radio.transmit((uint8_t*)(message), len);
