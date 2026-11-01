@@ -4,5 +4,6 @@
 *.swp
 .pio
 .vscode
+*-backups
 
 __pycache__

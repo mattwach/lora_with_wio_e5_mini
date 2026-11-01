@@ -1,5 +1,17 @@
-(kicad_sch (version 20231120) (generator "eeschema") (generator_version "8.0")
-  (paper "A4")
-  (lib_symbols)
-  (symbol_instances)
+(kicad_sch
+	(version 20231120)
+	(generator "eeschema")
+	(generator_version "8.0")
+	(uuid "476ff2f7-a933-4446-91ce-e6447713faba")
+	(paper "A4")
+	(title_block
+		(title "Motion Sensor PCB")
+		(company "Matthew Wachowski")
+	)
+	(lib_symbols)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
 )
