@@ -15,7 +15,7 @@
 
 // How long to deep sleep after sending a packet
 #ifndef DEEP_SLEEP_MS
-#define DEEP_SLEEP_MS 10000
+#define DEEP_SLEEP_MS 30000
 #endif
 
 // The maximm length of your cybertext.  This is a stack allocation

@@ -73,6 +73,8 @@ static inline void init_lora_radio(STM32WLx *radio) {
     if (state != RADIOLIB_ERR_NONE) {
         fail();
     }
+
+    radio->sleep(true);
 }
 
 // Constructor, which is different from init() so that hardware access sequence
@@ -85,6 +87,7 @@ void SensorBase::init() {
     this->radio = new STM32WLx_Module();
     this->seq_number = 0;
     pinMode(LED_PIN, OUTPUT);
+    digitalWrite(LED_PIN, HIGH);
     init_low_power();
     init_lora_radio(&(this->radio));
 }
