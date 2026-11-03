@@ -482,7 +482,7 @@
       "gencad": "",
       "idf": "",
       "netlist": "motion_sensor_pcb.net",
-      "plot": "",
+      "plot": "export",
       "pos_files": "",
       "specctra_dsn": "",
       "step": "",
