@@ -13,9 +13,21 @@
 #define INITIAL_DELAY_MS 10000
 #endif
 
+// How many rounds to avoid sleeping to allow
+// for easier programming
+#ifndef PROGRAM_DELAY_COUNT
+#define PROGRAM_DELAY_COUNT 3
+#endif
+
+// How many rounds to send pacekts more rapidly.  This an be helpful
+// when trying to get the end-to-end system working
+#ifndef INITIAL_DELAY_COUNT
+#define INITIAL_DELAY_COUNT 60
+#endif
+
 // How long to deep sleep after sending a packet
 #ifndef DEEP_SLEEP_MS
-#define DEEP_SLEEP_MS 30000
+#define DEEP_SLEEP_MS 180000
 #endif
 
 // The maximm length of your cybertext.  This is a stack allocation

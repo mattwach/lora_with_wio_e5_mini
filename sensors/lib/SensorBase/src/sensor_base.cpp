@@ -173,11 +173,15 @@ void SensorBase::transmit_and_sleep(const uint8_t* message, size_t len) {
     // Passing 'true' puts the internal SX126x chip into its lowest power sleep state
     this->radio.sleep(true);
 
-    if (this->seq_number < 3) {
-        // delay for 10 seconds to make programming easier
-        delay(INITIAL_DELAY_MS);
-    } else {
-        // deep sleep for 10 seconds
+    // Three phases:
+    //   seq_number 0 to PROGRAM_DELAY_COUNT -> delay instead of sleep for easier chip flashing
+    //   seq_number PROGRAM_DELAY_COUN+1 to INITIAL_DELAY_COUNT -> deep sleep for less time for e2e validation
+    //   seq_number > INITIAL_DELAY_COUNT -> long deep sleep
+    if (this->seq_number > INITIAL_DELAY_COUNT) {
         LowPower.deepSleep(DEEP_SLEEP_MS); 
+    } else if (this->seq_number > PROGRAM_DELAY_COUNT) {
+        LowPower.deepSleep(INITIAL_DELAY_MS); 
+    } else {
+        delay(INITIAL_DELAY_MS);
     }
 }
