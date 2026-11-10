@@ -1,4 +1,4 @@
-use <mattwach/util2.scad>
+use <util2.scad>
 
 module wio_e5_mini() {
   import("vitamin/e5_mini.stl");
