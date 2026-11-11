@@ -11,7 +11,7 @@ import atcmdrecv  # pylint: disable=import-error,wrong-import-position
 
 def hash_message(message):
   """Convert a message into a hash."""
-  return ';'.join((message.sensor_id, message.state))
+  return f'{message.sensor_id};{message.state.name}'
 
 class MessageDict:
   def __init__(self):
@@ -32,7 +32,7 @@ class MessageDict:
           print(' '.join(parts))
         parts = [f'{message.sensor_type.name}[{message.sensor_index}]:']
       timestr = message.timestamp.strftime("%y%m%d.%H%M%S")
-      parts.append(f'{timestr}:{message.state}')
+      parts.append(f'{timestr}:{message.state.name}')
 
     if parts:
       print(' '.join(parts))
