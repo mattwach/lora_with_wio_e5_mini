@@ -36,7 +36,8 @@ are available ass open source).
 
 - Hold BOOT high while plugging in 3.3V
 - `openocd -f ../wio_e5_pi400.cfg -c "init; stm32l4x unlock 0; shutdown"`
-- `openocd -f ../wio_e5_pi400.cfg -c "init; [target current] arp_halt; program precompiled.hex verify; shutdown"`
+- Optional: put a precompiled "blinking link" program on the chip to verify you can program it.
+  - `openocd -f ../wio_e5_pi400.cfg -c "init; [target current] arp_halt; program precompiled.hex verify; shutdown"`
 - Assuming no errors, you must unplug/replug 3.3V to see things blink
 
 ### What to I saw (note I used `firmware.hex` instead of the provided `precompiled.hex`, but it's the same binary renamed):
