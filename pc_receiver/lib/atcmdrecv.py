@@ -1,6 +1,7 @@
 '''Base helper code for communicating with a Wio-E5 mini via the serial AT interface.'''
 import datetime
 import enum
+import os
 import pathlib
 import sys
 import time
@@ -24,7 +25,7 @@ else:
   print('Using plaintext decoding (AES disabled)')
 
 # Configuration
-SERIAL_PORT = '/dev/ttyUSB0'
+SERIAL_PORT = os.environ.get('SERIAL_PORT', '/dev/ttyUSB0')
 BAUD_RATE = 9600
 TIMEOUT = 60
 
@@ -135,7 +136,7 @@ class Message:
     self.sensor_id = int(bin_response[5])
     last_seq_number = last_seq_dict.get(self.sensor_id, 0)
 
-    self.seq_number = int.from_bytes(bin_response[2:5])
+    self.seq_number = int.from_bytes(bin_response[2:5], byteorder='big')
 
     if last_seq_number and (self.seq_number > MAX_SEQUENCE_GAP):
       if self.seq_number <= last_seq_number:
@@ -150,7 +151,7 @@ class Message:
     except ValueError:
       errors.append(ValidationError.UNKNOWN_SENSOR_TYPE)
 
-    self.battery_mv = int.from_bytes(bin_response[6:8])
+    self.battery_mv = int.from_bytes(bin_response[6:8], byteorder='big')
     if self.battery_mv < MIN_BATTERY_MV:
       errors.append(ValidationError.BATTERY_MV_TOO_LOW)
     elif self.battery_mv > MAX_BATTERY_MV:
