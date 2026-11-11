@@ -66,7 +66,7 @@ are available ass open source).
     Error: Target not halted
 
 
-Don't worry abot the error.  Look for `Info : RDP level 0 (0xAA)` in your output.
+Don't worry about the error.  Look for `Info : RDP level 0 (0xAA)` in your output.
 
 #### Optional Blinking light firmware upload
 
@@ -106,5 +106,7 @@ Don't worry abot the error.  Look for `Info : RDP level 0 (0xAA)` in your output
     shutdown command invoked
 
 
-Look for `** Verified OK **` in the output.  Note you must reset the wio-e5 to see the light blink.
+The error: `Error: Translation from khz to adapter speed not implemented, Error: [stm32wlx.cpu0] Execution of event reset-start failed:`
+is telling us the Rasperry pi can't change it's GPIO bit rate.  The default speed works fine so this error is not
+a real problem.  Look for `** Verified OK **` in the output.  Note you must reset the wio-e5 to see the light blink.
 
