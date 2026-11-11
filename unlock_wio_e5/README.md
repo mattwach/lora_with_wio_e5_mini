@@ -39,7 +39,7 @@ are available ass open source).
 - `openocd -f ../wio_e5_pi400.cfg -c "init; [target current] arp_halt; program precompiled.hex verify; shutdown"`
 - Assuming no errors, you must unplug/replug 3.3V to see things blink
 
-### What to I saw (note I used firmware.hex, but it should be the same):
+### What to I saw (note I used `firmware.hex` instead of the provided `precompiled.hex`, but it's the same binary renamed):
 
 
     $ openocd -f wio_e5_pi400.cfg -c "init; stm32l4x unlock 0; shutdown"
