@@ -42,6 +42,8 @@ are available ass open source).
 
 ### What to I saw (note I used `firmware.hex` instead of the provided `precompiled.hex`, but it's the same binary renamed):
 
+#### RDP Unlock
+
 
     $ openocd -f wio_e5_pi400.cfg -c "init; stm32l4x unlock 0; shutdown"
     Open On-Chip Debugger 0.12.0+dev-snapshot (2026-02-16-16:07)
@@ -62,6 +64,11 @@ are available ass open source).
     Info : flash size = 256 KiB
     Info : flash mode : single-bank
     Error: Target not halted
+
+
+Don't worry abot the error.  Look for `Info : RDP level 0 (0xAA)` in your output.
+
+#### Optional Blinking light firmware upload
 
 
     $ openocd -f ../wio_e5_pi400.cfg -c "init; [target current] arp_halt; program firmware.hex verify; shutdown"
@@ -99,6 +106,5 @@ are available ass open source).
     shutdown command invoked
 
 
-- Key things:
-  - `Info : RDP level 0 (0xAA)`
-  - `** Verified OK **`
+Look for `** Verified OK **` in the output.  Note you must reset the wio-e5 to see the light blink.
+
