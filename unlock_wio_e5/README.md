@@ -1,8 +1,10 @@
-# Quick Steps
+# Unlocking the Wio-E5 mini
 
-If you have tools installed, you can compile with make.  It's not
-stricly required though, becuase precompiled.hex is already available
-for use.
+The wio-e5 mini ship preflashed with the AT command interface.  If you
+want to flsh custom firmware on the Wio-E5, you much disable the RDP
+(read protection) flag on the chip.  Once this is done, the preloaded
+firmware can not be restored (but several variations of AT command firmware
+are available ass open source).
 
 ## My setup (deviations may require a rework of instructions):
 
@@ -34,14 +36,11 @@ for use.
 
 - Hold BOOT high while plugging in 3.3V
 - `openocd -f ../wio_e5_pi400.cfg -c "init; stm32l4x unlock 0; shutdown"`
-- openocd -f ../wio_e5_pi400.cfg -c "init; [target current] arp_halt; program precompiled.hex verify; shutdown"
+- `openocd -f ../wio_e5_pi400.cfg -c "init; [target current] arp_halt; program precompiled.hex verify; shutdown"`
 - Assuming no errors, you must unplug/replug 3.3V to see things blink
 
 ### What to I saw (note I used firmware.hex, but it should be the same):
 
-- Key things:
-  - `Info : RDP level 0 (0xAA)`
-  - `** Verified OK **`
 
     $ openocd -f wio_e5_pi400.cfg -c "init; stm32l4x unlock 0; shutdown"
     Open On-Chip Debugger 0.12.0+dev-snapshot (2026-02-16-16:07)
@@ -99,5 +98,6 @@ for use.
     shutdown command invoked
 
 
-
-
+- Key things:
+  - `Info : RDP level 0 (0xAA)`
+  - `** Verified OK **`
