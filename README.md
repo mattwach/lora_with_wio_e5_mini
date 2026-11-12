@@ -164,6 +164,71 @@ needed, but it is not stricly designed for low-power or low-latency usecases.
 
 ### Here, we'll be using LoRA P2P
 
-In this guide, I will be using LoRA P2P directly to maximize low-power and
-low-latency.  My design is deliberately not a mesh network (for power savings)
+In this guide, I will be using LoRA P2P directly for excllent low-power and
+low-latency.  My approach is deliberately not a mesh network (for power savings)
 but decives can easly span even large properties without a problem.
+
+## Building Supplies
+
+Of course, you can substitute anything and likely get something working
+with enough research / experimentation:
+
+- At least 2 **Wio E5-mini** modules ($20 each):  One will connect to your home
+  automation computer.  You'll then need one per sensor.
+- **Stub antenna ($1)**: The Wio E5-mini kits come with 20 cm SMA stick antennas.
+  You might opt for a small 3-5 cm stub antenna for the sensors to make them
+  smaller.  You can also get "stick on" antennas that use the IPEX micro
+  connector on the board (this rerquires moving a tiny resistor on the Wio-E5)
+- **AM312 motion sensor** ($1):  These motion sensors are very inexpensive and
+  usually "good enough".  The main downside is they need relatively stable
+  power to avoid false triggers.
+- **2 AA Lithium batteries**.  Lithium is recommended for sensors becuase they
+  handle cold weather and sudden current draws better than alkaline AA (which
+  you can also make would if you really want to)
+- **AA Battery Holder**
+- **47 uF Tantalum Capacitor** (<$1) This design does not use a voltage regulator,
+  thus the power needed to send a LoRA packet can sag the voltage enough
+  to false-trigger the AM312.  The capacitors keep the voltage stable.  You
+  can opt for an electrolytic capacitor here instead but these type of
+  capacitors leak small amounts of current and thus will lower your battery life.
+- **10 nF Ceramic Capacitor** (<$1) Supports the larger capacitor to handle the
+  initial current rush.
+- **100 nF Ceramic Capacitor** (<$1)  Bridges the cap between teh 10 nF and 47 uF
+  capacitors.
+- **Boxes for the Sensor and Hub** The hub receiver can be 3D printed if you want
+  (STL files are under `pc_receiver/3d_printed_case/export`).  The sensors
+  will need a water resistant box if they live outside - you can shop for
+  waterproof boxes online for $5-$10.
+- **Perf Board** The circuit is not complicated so I assume you will assemble
+  it using a perf board.  If you would rather order a PCB, CNC cut one (like I
+  did) or wire eveything freehand, it should be OK.
+
+### Suggested Tools
+
+All tools listed below are optional as there are many valid approached. The
+circuit can be even easily built on a breadboard.
+
+- **Breadboard** For initial testing.
+- **Soldering Iron**
+- **3D Printer** If you want to print out the included STL files
+- **STLink programmer**  The Wio E5 has a built-in USB + controller chip. For
+  the low power sensor, we will be diabling this hardware (which lowers the
+  idle from from ~480 uA to ~2 uA).  Once disabled, you need to use the programming
+  pins with an STLink to load new code.  Official ST links are ~$50 but there
+  are many project out there to DIY one using, for example, a PI Pico or
+  regular raspberry Pi.  You can also get dedicated programmers from a
+  site like Amazon for $5-$10.
+- **Drill With A Step Bit** The AM312 motion sensor needs to be exposed to
+  the outside.  I did this by drilling a clean 7/16" hole in my waterproof
+  box and sealing it with plastic bonder.
+- **Multimeter** A basic electronics debugging/verification tool.
+
+### Luxury Tools
+
+- **Power Profiler Kit 2** ($100): This tool will let you easily see how
+  much power your device is using and estimate battery life.  This can also be
+  done with a multimeter using a more burdensome and error-prone process which
+  I'll summarize later. If you follow my recipe exactly, you should get good
+  battery life but it only takes one leaky component or code bug to reduce
+  battery life substantially.
+
