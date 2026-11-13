@@ -76,91 +76,74 @@ guides and videos that focus on that topic specifically.
 There are many ways to send data from a sensor to your home automation computer.
 Here I cover just enough of the basics to understant where LoRA P2P fits in.
 
-#### Wired
+| Protocol | Speed       | Range  | Pros                    | Cons                            |
+|----------|-------------|--------|-------------------------|---------------------------------|
+| Wired    | 1000 Mbps+  | N/A    | Fast and Reliable       | Difficult to install.           |
+| WiFi     | 70-1200 Mbps| 10-30m | Ubiquitous, Inexpensive | power-hungry, security exposure |
+| Zigbee   | 250 Kbps    | 10-30m | low power, Inexpensive  | mesh needed for range           |
+| Threads  | 250 kbps    | 10-30m | low power, open standard| mesh needed for range           |
+| Z-Wave   | 100 kbps    | 3000m  | low power, high range   | closed, fading ecosystem        |
+| LoRA     | 11-50 kbps  | 15000m | low power, high range   | low bitrate                     |
 
-![ethernet cable](img/ethernet_cable.jpg)
+Note that most protocols above can support a "mesh" network, where devices can echo
+signals from one another for better range.
 
-You can run power and network cables directly to a sensor for excellent
-reliability and no need for for batteries.  Bandwidth (i.e. bytes/second) is
-excellent.  The downside should be plain to see - it's not always an easy thing
-to get a wire from one place to another.
+In this project, we choose LoRA with its benefits of very low power and very high
+range.  With LoRA you can make tradeoffs between transmit power, bit rate, and
+range to meet the application you are tailoring it for.  In out project, we
+are minimizing power use for 10+ years of battery life with 2 AA lithium batteries
+and a range of ~200m.  These setting can easily be changed if we change our mind.
 
-#### WiFi
-
-![wifi router](img/wifi_router.jpg)
-
-Here we have a ubiquitous standard - nearly everyone has a router.  Bandwidth is
-also excellent and latency is low.  There are two downsides, the first is
-power usage which is often a large enough problem to need solar panels or
-dedicated power to solve. The second issue is range, which tops out around 30
-meters in a home.  Repeaters and access points can mitigate the range problem
-but perhaps not as cheaply or elegantly as the competition.
-
-#### Zigbee
-
-![zigbee hub](img/zigbee_hub.jpg)
-
-This is a 2.4Ghz standard, like wifi, which uses very low power and can extend
-it's range using a "mesh" network where zigbee devices can forward messages
-from other ones.  A zigbee "hub" is required at your computer and will cost
-$20-$30 at the time of writing.  Zigbee is slow compared to wifi at around
-250 kilobits per second.
-
-#### Threads
-
-![google home](img/google_home.jpg)
-
-This is the "open standards" variant of Zigbee. It is also a 2.4Ghz mesh protocol.
-A difference is that threads folds more seamlessly into IPV6.  Threads also
-has a bit more robust mesh repair.  Threads is supported by large companies
-like Google but is newer and less mature overall than zigbee.
-
-#### Z-Wave
-
-![zwave device](img/zwave_device.jpg)
-
-Z-Wave run around 900Mhz (in the US) and can penetrate the walls of homes
-better.  Range is thus improved to potentially kilometers/miles.  Bandwidth is a
-bit slow at 100 kilobits/second. The main problem with Z-Wave is that they built
-and sell it as a closed system which has hampered adoption over time. It seems
-like Z-Wave is getting crowded out of the market.
-
-#### LoRA
-
-![lora device](img/wio_e5_mini.jpg)
+### More on LoRA
 
 LoRA typicalls runs around 900Mhz in the US but some variants can also run at
 2.4 Ghz.  LoRA uses "Chirp Modulation" which broadcasts messages over a smoothly
 varying frequency.  This essentially trades range for bandwidth.  LoRA can
 receive wireless signals at up to -130 dB which is a signal that is way too
 weak for other protocols to pick up.  Thus the range is measured in
-kilometers/miles.  A 100 mW transmission packet can reach 30-100 km.  Bandwidth 
-is low, between 11 and 50 kilobits/second.
+kilometers/miles.  A 100 mW transmission packet can reach 30-100 km.
+
+Chirp modulation has an interesting history.  It has a corolary in nature: bats,
+dolphins and whales use chirps for improved echo location.  During World
+War 2, chirp modulation was invented by both American and German forces
+as a way to improve radar range and accuracy.  It remained a military
+secret for many decades.  Chirp modulation was adapted to communication
+and improved over the decades with LoRA being developed in 2009 and
+released in 2015.  LoRA improves on earlier Chirp protocols by offering
+the ability to trade off range and bit rate and by allowing for multiple
+bits to be sent per chirp.
+
+### Protocols Built on LoRA
+
+Like most modern protols, LoRA has layers with the physical layer being common
+to applications.  Popular upper protocols are listed below but note there are
+many others as building on LoRA P2P is straight-forward.
 
 ##### LoRAWAN
 
-LorAWAN provides a way for LoRA devices to publish packets to the internet.
-It requires a "LoRAWAN gateway" device (around $100) and internet connection.
-If you are lucky, a LoRAWAN device is already in range of your sensors.
-It is a good choice for commercial applications and cases where there are
-many sensors. For home automation, I think it's features bring unneeded
-complexity and cost.
+LorAWAN provides a open-standards way for LoRA devices to publish packets to the
+internet.  It requires a "LoRAWAN gateway" device (around $100) and internet
+connection.  If you are lucky, a LoRAWAN device is already in range of your
+sensors.  It is a safe choice for commercial applications and cases where there
+are many sensors.
 
 ##### LoRA P2P
 
-This protocol sit very close to the hardware.  Packets sent can be receivied
-by anyone who is listening although it's possible to encrypt these packets
-so that only the intended receiver can see the data.
-
+This protocol sit very close to the physical layer.  Packets sent can be receivied
+by anyone who is listening with the same parameters: carrier frequency, bandwidth,
+and spreading factor.  That said: it's possible to encrypt these packets
+so that only the intended receiver can decode the data.
 #### Meshtastic
 
-![meshtastic device](img/meshtastic_device.jpg)
+![meshtastic device](img/meshtastic.jpg)
 
-Meshtastic is a popular open-source communication system built using
-LoRA P2P.  Meshtastic is designed to create a communication network
-where anyone with a meshtastic-flashed device can participate in and strengthen
-the network.  Meshtastic can support sensors with the benefit of less programming
-needed, but it is not stricly designed for low-power or low-latency usecases.
+Meshtastic is a popular open-source communication system built using LoRA P2P.
+Meshtastic is designed to create a communication network where anyone with a
+meshtastic-flashed device can participate in and strengthen the network.
+Meshtastic can support sensors with the benefit of less programming needed, but
+it is not stricly designed for low-power or low-latency usecases.  For home
+automation, a mesh network is likely overkill as devices have plenty of range
+and is actually a downside due to extra power usage.
 
 ### Here, we'll be using LoRA P2P
 
@@ -173,35 +156,81 @@ but decives can easly span even large properties without a problem.
 Of course, you can substitute anything and likely get something working
 with enough research / experimentation:
 
-- At least 2 **Wio E5-mini** modules ($20 each):  One will connect to your home
-  automation computer.  You'll then need one per sensor.
-- **Stub antenna ($1)**: The Wio E5-mini kits come with 20 cm SMA stick antennas.
-  You might opt for a small 3-5 cm stub antenna for the sensors to make them
-  smaller.  You can also get "stick on" antennas that use the IPEX micro
-  connector on the board (this rerquires moving a tiny resistor on the Wio-E5)
-- **AM312 motion sensor** ($1):  These motion sensors are very inexpensive and
-  usually "good enough".  The main downside is they need relatively stable
-  power to avoid false triggers.
-- **2 AA Lithium batteries**.  Lithium is recommended for sensors becuase they
-  handle cold weather and sudden current draws better than alkaline AA (which
-  you can also make would if you really want to)
-- **AA Battery Holder**
-- **47 uF Tantalum Capacitor** (<$1) This design does not use a voltage regulator,
-  thus the power needed to send a LoRA packet can sag the voltage enough
-  to false-trigger the AM312.  The capacitors keep the voltage stable.  You
-  can opt for an electrolytic capacitor here instead but these type of
-  capacitors leak small amounts of current and thus will lower your battery life.
-- **10 nF Ceramic Capacitor** (<$1) Supports the larger capacitor to handle the
-  initial current rush.
-- **100 nF Ceramic Capacitor** (<$1)  Bridges the cap between teh 10 nF and 47 uF
-  capacitors.
-- **Boxes for the Sensor and Hub** The hub receiver can be 3D printed if you want
-  (STL files are under `pc_receiver/3d_printed_case/export`).  The sensors
-  will need a water resistant box if they live outside - you can shop for
-  waterproof boxes online for $5-$10.
-- **Perf Board** The circuit is not complicated so I assume you will assemble
-  it using a perf board.  If you would rather order a PCB, CNC cut one (like I
-  did) or wire eveything freehand, it should be OK.
+At least 2 [Wio
+E5-mini](https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/113990939/13926228)
+modules ($20 each):  One will connect to your home automation computer.  You'll
+then need one per sensor.
+
+![wio e5 mini](img/wio_e5_mini.jpg)
+
+[Stub
+antenna](https://www.amazon.com/DIYmalls-915MHz-Antenna-Connector-Pigtail/dp/B086ZG5WBR)
+($2): The Wio E5-mini kits come with 20 cm SMA stick antennas.  You might opt
+for a small 3-5 cm stub antenna for the sensors to make them smaller.  You can
+also get "stick on" antennas that use the IPEX micro connector on the board
+(this rerquires moving a tiny resistor on the Wio-E5)
+
+![stub antenna](img/stub_antenna.jpg)
+
+[AM312 PIR motion sensor](https://www.amazon.com/clp/B07RT7MK7C) ($1):  These
+motion sensors are very inexpensive and usually "good enough".  PIR sensors
+require only microamps of power in standby mode. The main downside is they need
+relatively stable power to avoid false triggers.
+
+![am312](img/am312.jpg)
+
+[2 AA Lithium
+batteries](https://www.amazon.com/Energizer-Ultimate-Lithium-Battery-Package/dp/B00EAKP8S0).
+Lithium is recommended for sensors becuase they handle cold weather and sudden
+current draws better than alkaline AA (which you can also make would if you
+really want to)
+
+![battery](img/aa_battery.jpg)
+
+[AA Battery Holder](https://www.digikey.com/en/products/detail/keystone-electronics/2463CN/7385276)
+
+![battery holder](img/battery_holder.jpg)
+
+[47 uF Tantalum
+Capacitor](https://www.digikey.com/en/products/detail/kyocera-avx/TAP476M016CRS/1472128)
+(<$1) Keep the voltage stable during LoRA transmissions, which is needed to
+avoid false triggers on the AM312.  You can also choose an electrolytic capacitor
+but might have some stray current leakage (lower battery life).
+
+![47uf capacitor](img/47uf_capacitor.jpg)
+
+[10 nF Ceramic
+Capacitor](https://www.digikey.com/en/products/detail/vishay-beyschlag-draloric-bc-components/A103K15X7RF5TAA/145987)
+(<$1) Supports the larger capacitor to handle the initial current rush.
+
+![10 nf capacitor](img/10nf_capacitor.jpg)
+
+[100 nF Ceramic
+Capacitor](https://www.digikey.com/en/products/detail/vishay-beyschlag-draloric-bc-components/K104K15X7RF53L2/2820506)
+(<$1)  Bridges the cap between the 10 nF and 47 uF capacitors.
+
+![100 nF capacitor](img/100nf_capacitor.jpg)
+
+[Boxes for the Sensor and Hub](https://www.amazon.com/dp/B083H9RRHM) The hub receiver can be 3D printed if you want
+(STL files are under `pc_receiver/3d_printed_case/export`).  The sensors will
+need a water resistant box if they live outside - you can shop for waterproof
+boxes online for $5-$10.  I went with a 4.5x3.5x2.2 inch box which is a good
+length for the wio e5 + antenna but a bit wider than needed.
+
+![project box](img/project_box.jpg)
+
+[mounting hardware](https://www.amazon.com/dp/B0DKTCPDYQ): I went with a double
+ball joint to repositioning the motion sensor lens convienent.
+
+![mounting hardware](img/mounting_hardware.jpg)
+
+[Perf
+Board](https://www.amazon.com/ELEGOO-Prototype-Soldering-Compatible-Arduino/dp/B072Z7Y19F)
+The circuit is not complicated so I assume you will assemble it using a perf
+board.  If you would rather order a PCB, CNC cut one (like I did) or wire
+eveything freehand, it should be OK.
+
+![perf board](img/perf_board.jpg)
 
 ### Suggested Tools
 
@@ -225,10 +254,12 @@ circuit can be even easily built on a breadboard.
 
 ### Luxury Tools
 
-- **Power Profiler Kit 2** ($100): This tool will let you easily see how
-  much power your device is using and estimate battery life.  This can also be
-  done with a multimeter using a more burdensome and error-prone process which
-  I'll summarize later. If you follow my recipe exactly, you should get good
-  battery life but it only takes one leaky component or code bug to reduce
-  battery life substantially.
+[Power Profiler Kit 2](https://www.adafruit.com/product/5048) ($100): This tool
+will let you easily see how much power your device is using and estimate battery
+life.  This can also be done with a multimeter using a more burdensome and
+error-prone process which I'll summarize later. If you follow my recipe exactly,
+you should get good battery life but it only takes one leaky component or code
+bug to reduce battery life substantially.
+
+![ppk2](img/ppk2.jpg)
 
