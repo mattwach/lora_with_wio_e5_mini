@@ -263,3 +263,159 @@ bug to reduce battery life substantially.
 
 ![ppk2](img/ppk2.jpg)
 
+## Getting Started - "Hello" between your Wio-e5 minis
+
+First thing I suggest is sending a "hello" message from one Wio-e5 mini to the
+other one.  This will give you that first step of confidence and it can be
+fun to test things like range.
+
+We will use the AT interface.  No programming required.  Just plug the boards
+into your computer.  You can do it on a single computer but two will allow you
+to separate the boards.
+
+Plug in a board and start a terminal emulation program.
+
+### For Linux PC or Raspberry Pi
+
+In Linux, you can
+use `minicom` or `screen`.  Every operating system will have a free option
+you can choose.  You will connect to the board using 9600 baud with 8N1 serial
+setting (the usual).  On my PC minicom command to connect in Linux is:
+
+    minicom -b 9600 -D /dev/ttyUSB0
+
+Note that some other device might be using `/dev/ttyUSB0`.  You can find out
+in Linux like this:
+
+    $ ls -l /dev/serial/by-id
+    total 0
+    lrwxrwxrwx 1 root root 13 Oct  3 11:41 usb-Raspberry_Pi_Pico_E660C06213481034-if00 -> ../../ttyACM0
+    lrwxrwxrwx 1 root root 13 Nov 11 11:48 usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_9c3f642d1dc0ef11bcbf6704cce47fdf-if00-port0 -> ../../ttyUSB0
+
+The above is showing me that the `Silicon_Labs_CP2102N...` device which
+represents the Wio-E5 is associated with `/dev/ttyUSB0`.
+
+You *might* need to add a `/etc/udev` rule to allow access to your device as a
+non-root user.  My Ubuntu systems are preconfigured to work out-of-the-box
+for everyone in the `dialout` group:
+
+    $ sudo usermod -aG dialout $USER
+
+An alternate way to make it work for any user would look something like this:
+
+    $ cat /etc/udev/rules.d/99-wio-e5.rules
+    SUBSYSTEMS=="usb", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", MODE="0666"
+
+Making such a change will require a reload of the rules (or just reboot).
+
+### For Windows
+
+Windows uses `COM` port names for serial ports (e.g `COM3`).   If Windows fails
+to detect or assign a proper driver, you may need to [install
+one](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers).
+
+You can use Putty as a teminal.
+
+### For Macs
+
+After plugging in, you will hopefully see a device at `/dev/cu.*`, you can
+then use `screen` to connect:
+
+    screen /dev/cu.usbmodemXXXXXXXX 9600
+
+### After getting connected
+
+You probably want to turn on local echo in yor terminal.  If you leave it off,
+it will still work but your own keystrokes will be invisible.  Start with
+a basic vrification:
+
+    AT
+
+It should respond with `+AT: OK`
+
+#### Transmitter and Receiver Setup
+
+Before running any commands, make sure the antennas that were provided with the
+Wio-E5 minis are connected to avoid burning out the transceiver on the chip!
+
+We are going to set up one wio to receive messages.  You can do it from
+the terminal like this:
+
+    AT+MODE=TEST
+    AT+TEST=RFCFG,915.0,SF7,125,12,15,14,ON,OFF,OFF
+    AT+TEST=RXLRPKT
+
+From the other wio-e5 mini, we will send a message:
+
+
+    AT+MODE=TEST
+    AT+TEST=RFCFG,915.0,SF7,125,12,15,14,ON,OFF,OFF
+    AT+TEST=TXLRSTR,"Hello World!"
+
+The receiver computer should print something like this:
+
+    +TEST: LEN:12, RSSI:-35, SNR:7
+    +TEST: RX "48656C6C6F20576F726C6421"
+
+Your "Hello World!" is encoded as a hex string.  You can decode a few characters
+manually by refering to [this table](https://www.rapidtables.com/code/text/ascii-table.html).
+
+## Building the Sensor
+
+Now we are going to take one of our Wio-E5 minis and upload custom firmware on
+it.  The first thing we need to do is disable the "read only protection" (RDP)
+feature on the chip that Seedstudio set. Once we do this, the AT command
+software will be unrecoverably-lost on that device (but you can put open-source
+AT command firmware on the Wio if you really need to).
+
+To disable RDP, you can use *any* of the following:
+
+- Offical STLink device
+- A clone device (but old ones might give headaches)
+- just about any micro controller, such as a Pi Pico
+- Raspberry Pi
+
+If you have an offical STLink, you can use the STM32CubeProgrammer software to
+disable RDP (you'll need to look up how).
+
+I used my Raspberry PI 400 and placed my instructions in
+[unlock_wio_e5/README.md](unlock_wio_e5/README.md)
+
+I AM HERE
+
+For initial sensor testing, you can use the teminal serial method described in
+the previous section.  Once you see `+TEST: RX "48656C6C6F20576F726C6421"`
+messages coming in, you can switch to the Python-based receiver described in the
+next section.
+
+## Building a Permanent Receiver
+
+Your receiver is already working!  This project will be using the Wio-E5 mini
+in AT command mode.  If you want to add a 3D printed case, I have one
+at `pc_receiver/3d_printed_case/export/case.stl`.  There is also an OpenSCAD
+model of the same case at `pc_receiver/3d_printed_case/case.scad` if you
+want to customize it.
+
+![3D Printed case]()
+
+The software we will be running are Python scripts.  I have one that simply
+logs received messages and another one that will publish MQTT messages for
+Home Assistant. Let's start with the logging one.
+
+I'll be explaining this assuming Linux / Raspberry Pi.  It should also work for
+mac.  If using Windows, you'll need to open up `venv_setup.sh` and issue the
+same commands yourrself.  Onto Linux:
+
+    cd pc_receiver/console_log/
+    ./venv_setup.sh
+    . env/bin/activate
+
+Now you can start the logger:
+
+    ./console_log.py
+
+This assumes you are using `/tty/USB0`. To choose something else:
+
+    SERIAL_PORT=/dev/ttyUSB1 ./console_log.py
+
+If all is working the receiver will wait for your message.
