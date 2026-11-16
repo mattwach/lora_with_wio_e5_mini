@@ -434,7 +434,7 @@ for 10 minutes before dropping to a message every 3 minutes.
 ### Testing
 
 For initial sensor testing, you can use the teminal serial method described in
-the previous section.  Once you see `+TEST: RX "48656C6C6F20576F726C6421"`
+the previous section.  Once you see `+TEST: RX "..."` style
 messages coming in, you can switch to the Python-based receiver described in the
 next section.
 
@@ -470,3 +470,6 @@ This assumes you are using `/tty/USB0`. To choose something else:
     SERIAL_PORT=/dev/ttyUSB1 ./console_log.py
 
 If all is working the receiver will wait for your message.
+
+## Optional: Adding AES encryption
+
