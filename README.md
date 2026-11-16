@@ -362,6 +362,8 @@ manually by refering to [this table](https://www.rapidtables.com/code/text/ascii
 
 ## Building the Sensor
 
+### Disable Read Protection (RDP)
+
 Now we are going to take one of our Wio-E5 minis and upload custom firmware on
 it.  The first thing we need to do is disable the "read only protection" (RDP)
 feature on the chip that Seedstudio set. Once we do this, the AT command
@@ -381,7 +383,55 @@ disable RDP (you'll need to look up how).
 I used my Raspberry PI 400 and placed my instructions in
 [unlock_wio_e5/README.md](unlock_wio_e5/README.md)
 
-I AM HERE
+### Load Firmware
+
+Next, we will use the same ST link solution as above to program the
+sensor firmware.  The firmware is located at `sensors/motion`.  If you want
+to take smaller steps, you can do `examples/blink` first.  In either case,
+I have the project setup using Platform IO and Visual Studio Code.  To go this
+path, you install Visal Studio Code, install the Platform IO extnsion, then
+open `sensors/motion` as a folder.  All of this software is free.
+
+Next, youi need to tell Visual Studio that you "trust" the project and
+finally can click on the checkmark at the bottom left of the window to compile
+the code.
+
+![vs code](img/vscode.png)
+
+> The code is Arduino, so you could also get it working using the Arduino IDE so
+long as you install the appropriate support libraries as-listed in
+`sensors/motion/platformio.ini`
+
+Once the code build is successful, the arrow `->` next to the checkmark can
+be used to upload code to the wio.  **Mine is setup to use a raspberry pi**.
+If you are using an STLink or some clone, you'll need to tweak the instructions.
+Here is my file:
+
+```
+sensors/motion$ tail -n2 platformio.ini 
+; Custom OpenOCD command using Raspberry Pi GPIO interface maps
+upload_command = /usr/bin/openocd -f ../../wio_e5_pi400.cfg -c "program ${SOURCE} 0x08000000 verify reset exit"
+```
+
+It's the `../../wio_e5_pi400.cfg` configuration that might need a change.  For
+example, something like this:
+
+    openocd -f interface/stlink-v2.cfg -f target/stm32f1x.cfg -c "program ${SOURCE} 0x08000000 verify reset exit
+
+If you already got the RDP removed in the previous step, you can look at what
+was used there.
+
+Depending on what firmware you have loaded, you might be catching the chip in
+it's deep sleep mode (which wil cause the upload to faile).  In that case, you
+might need to hold the BOOT button to work around the upload.  The firware we
+will be uploaded avoids sleep mode for the first 30 seconds to make programming
+the chip easier.
+
+Once the motion firmware is loaded, it will start sending messages, even if
+there is no sensor connected yet.  I will send a "ping" message every 10 seconds
+for 10 minutes before dropping to a message every 3 minutes.
+
+### Testing
 
 For initial sensor testing, you can use the teminal serial method described in
 the previous section.  Once you see `+TEST: RX "48656C6C6F20576F726C6421"`
@@ -390,7 +440,8 @@ next section.
 
 ## Building a Permanent Receiver
 
-Your receiver is already working!  This project will be using the Wio-E5 mini
+Your receiver hardware is already working as it's just a unmodified Wio-E5 mini
+with factory-loaded firmware!  This project will be using the Wio-E5 mini
 in AT command mode.  If you want to add a 3D printed case, I have one
 at `pc_receiver/3d_printed_case/export/case.stl`.  There is also an OpenSCAD
 model of the same case at `pc_receiver/3d_printed_case/case.scad` if you
