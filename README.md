@@ -360,7 +360,7 @@ The receiver computer should print something like this:
 Your "Hello World!" is encoded as a hex string.  You can decode a few characters
 manually by refering to [this table](https://www.rapidtables.com/code/text/ascii-table.html).
 
-## Building the Sensor
+## Preparing the Sensor and Receiver
 
 ### Disable Read Protection (RDP)
 
@@ -431,25 +431,10 @@ Once the motion firmware is loaded, it will start sending messages, even if
 there is no sensor connected yet.  I will send a "ping" message every 10 seconds
 for 10 minutes before dropping to a message every 3 minutes.
 
-### Testing
+### Moving the Receiver to Python
 
-For initial sensor testing, you can use the teminal serial method described in
-the previous section.  Once you see `+TEST: RX "..."` style
-messages coming in, you can switch to the Python-based receiver described in the
-next section.
-
-## Building a Permanent Receiver
-
-Your receiver hardware is already working as it's just a unmodified Wio-E5 mini
-with factory-loaded firmware!  This project will be using the Wio-E5 mini
-in AT command mode.  If you want to add a 3D printed case, I have one
-at `pc_receiver/3d_printed_case/export/case.stl`.  There is also an OpenSCAD
-model of the same case at `pc_receiver/3d_printed_case/case.scad` if you
-want to customize it.
-
-![3D Printed case]()
-
-The software we will be running are Python scripts.  I have one that simply
+The software we will be using the default AT command firmware, interacting
+with it using Python scripts.  I have one that simply
 logs received messages and another one that will publish MQTT messages for
 Home Assistant. Let's start with the logging one.
 
@@ -469,7 +454,186 @@ This assumes you are using `/tty/USB0`. To choose something else:
 
     SERIAL_PORT=/dev/ttyUSB1 ./console_log.py
 
-If all is working the receiver will wait for your message.
+If all is working the receiver will wait for your message.  Here is a sample
+from a quick run I did:
 
-## Optional: Adding AES encryption
+```
+$ ./console_log.py
+Using AES Decryption
+Connected to /dev/ttyUSB0 at 9600 baud.
+
+Sending: AT
+  <- +AT: OK
+Sending: AT+MODE=TEST
+  <- +MODE: TEST
+Sending: AT+TEST=RFCFG,915.0,SF7,125,12,15,14,ON,OFF,OFF
+  <- +TEST: RFCFG F:915000000, SF7, BW125K, TXPR:12, RXPR:15, POW:14dBm, CRC:ON, IQ:OFF, NET:OFF
+Sending: AT+TEST=RXLRPKT
+  <- +TEST: RXLRPKT
+Listening for packets... Press Ctrl+C to exit.
+==================================================
+60 seconds passed with no data
+60 seconds passed with no data
+2026-11-17 10:22:07.678290:
+    rssi: -83 snr: 11
+    seq_nmber: 3956
+    sensor_type: SensorType.MOTION sensor_index: 0
+    battery_mv: 3468
+    state: SensorState.PING
+MOTION[0]: 261117.102207:PING
+60 seconds passed with no data
+2026-11-17 10:23:18.792359:
+    rssi: -84 snr: 11
+    seq_nmber: 3957
+    sensor_type: SensorType.MOTION sensor_index: 0
+    battery_mv: 3468
+    state: SensorState.MOTION_STARTED
+MOTION[0]: 261117.102318:MOTION_STARTED 261117.102207:PING
+```
+
+The log shows us receiving two messages.  The first is a ping and the second
+one shows that motion was detected.  The script also tells you the times
+that each message type was last received, which is useful when motion
+is not detected for a long time.
+
+### Optional: Adding AES encryption
+
+I have my personal setup configured to use AES encryption.  By default, this is
+not enabled and your messages will be sent over the air as unencrypted binary
+packets. It's pretty unlikely this will be a problem for something like a
+motion sensor but, lets hypotetically say that someone wants to know what
+your motion sensor is reporting or send fake motion detector messages.  Without
+AES encryption, there will be less hurdles for them to make it happen.
+
+To use AES encryption, you'll need a key. A key is any 32-character hex string.
+You can create your own but I have a script that will create one for you.
+
+```
+$ cd aes_data/
+$ ./create_aes_key.py 
+ff63-3f99-7254-2494-23ad-4d13-343b-7f65
+```
+
+Now you need to put your key someplace where you will not lose it.  If you lose
+it, you will not be able to add any more sensors unless you create a new key
+and reprogram all of your devices...
+
+Now to actually use your key:
+
+```
+$ ./generate_code.py ff63-3f99-7254-2494-23ad-4d13-343b-7f65
+wrote generated_aes.h
+wrote generated_aes.py
+```
+
+This creates two new files that contain your keys.  Both the python scripts
+and firware build will pick up these files automatically and enable AES
+encryption / decryption.  You'll know its working when the python
+script says
+
+```
+$ ./console_log.py
+Using AES Decryption
+...
+```
+
+and also is processing messages correctly.
+
+Note that it is considered bad practice to commit `generated_aes.h` and
+`generated_aes.py` to any version control since they both contain your
+key as plain text.
+
+## Motion Sensor Hardware Build
+
+You can start by building the sensor with the Wio-E5 mini on a breadboard, or
+just skip to the final build if you want.
+
+The build is simple. Here is the schematic:
+
+![schematic](img/schematic.png)
+
+#### Breadboard Prototype
+
+- Wio-E5 mini
+  - Connect 3.3V pin to a + rail
+  - Connect GND to a - rail
+- AM312
+  - Connect the VCC pin to the + rail
+  - Connect GND to the - rail
+  - Connect the signal pin to D0 on the Wio E5-mini
+
+Now you need to power it.  There are several options at this early stage.  Choose
+one:
+
+- Connect the Wio-E5 mini to USB OR
+- Connect any 3.3V output, such as the one frm your STLink / Rasperry Pi to the
+  + rail and the GND to the - rail
+- Connect 2 AA batteries to the appropriate + and - rails.  Note that if you do
+  this, you'll need to add some capacitors to prevent the AM312 from false
+  triggering.  Around 100 uF should be plenty.
+
+#### Permanent build
+
+Because the build is simple, you can use just about any assembly method. I 
+suggest using a perf board. For reference, here is my kicad layout.  Everything
+is aligned to a 0.1in (2.54mm) hole pitch for perf boards of that same pitch.
+The dimensions are 40x55mm:
+
+![layout](img/layout.png)
+
+Note that the "STLink" header is for convienent programming. You can omit it if
+you don't plan on reprogramming the chip (it will still be possible but less
+convienent)
+
+Here is my final build:
+
+![motion_sensor_build](img/motion_sensor_build.jpg)
+
+Some Notes:
+
+- If your sensor will get rained on, you'll need a watertight box.  3D printing
+  a watertight box is tricky so I [bought one from
+  Amazon](https://www.amazon.com/dp/B083H9RRHM) instead
+- I used a step bit to drill a 7/16" (11mm) hole in the box.  This allows the
+  lens of the AM312 to be at the exterior of the box.  I used plastic bonder
+  epoxy to bond the lens and the box.  This is similar to normal epoxy but
+  contains to solvents to improve the bond.
+- I suggest putting the lens near the bottom corner of the box as another
+  safeguard against water intrusion.
+- I used double-sided tape to secure all components inside the box.
+- I put a miosture-absorbing packet in the box to absorb the last bits of
+  moisture that will be present at the time the box is sealed.
+
+### Testing
+
+For initial sensor testing, you can use the teminal serial method described in
+the previous section.  Once you see `+TEST: RX "..."` style
+messages coming in, you can switch to the Python-based receiver described in the
+next section.
+
+### Final Mounting
+
+Final mounting will depend on how much area you are trying to cover as well
+as trees and other moving objects that you want to avoid picking up as movement.
+
+In my case, I want to cover the front of a driveway (10-15 feet).  I mounted
+the sensor on a tree about 4 feet off the ground and pointing downward at
+a 45 degree angle.  I used a double ball jointed mount to make it easy to
+change the angle of the sensor for fine tuning.  Adding small peices of
+electrical tape to block off parts of the lens is another option.
+
+![final mounting](img/final_mounting.jpg)
+
+## Building a Permanent Receiver
+
+Your receiver hardware is already working as it's just a unmodified Wio-E5 mini
+with factory-loaded firmware!  This project will be using the Wio-E5 mini
+in AT command mode.  If you want to add a 3D printed case, I have one
+at `pc_receiver/3d_printed_case/export/case.stl`.  There is also an OpenSCAD
+model of the same case at `pc_receiver/3d_printed_case/case.scad` if you
+want to customize it.
+
+![3D Printed case]()
+
+## Home Assistant Integration
 
