@@ -637,3 +637,207 @@ want to customize it.
 
 ## Home Assistant Integration
 
+Integrating with Home Assisant uses the following data flow.
+
+1. A python script located at
+[pc_receiver/mosquito_broker/mosquito_broker.py](pc_receiver/mosquito_broker/mosquito_broker.py)
+connects to the serial port, configures the Wio E-5 mini and listens for
+incoming messages.
+2. `mosquito_broker.py` uses the `paho.mqtt.client` python library to register
+MQTT packets with a mosquito daemon, usually running on the same machine.
+3. Home Assistant can be easily configured to talk to the mosquito daemon
+and represent it's messages into sensors.
+4. Now that we have a sensor in Home Assistant, we can contruct dashboards
+and automations (e.g. turn on a light) just the same as any other sensor.
+
+### Installing Home Assistant and the Mosquito Broker
+
+There are many ways to do this with the main ones being:
+
+1. Dedicated device (raspberry pi, home assistant applicance) that runs
+Home Assistant OS.
+2. Running Home Assistant and the Mosquito Broker in containers.
+3. Running Home Assistant and the Mosquito Broker as old school Linux
+processes.
+
+I went with option #2.  The first step in this method is to [install docker and
+verify it is working](https://docs.docker.com/engine/install/ubuntu/).  Below is
+my docker compose file I'm using on an Ubuntu Linux server:
+
+```
+$ cat /opt/homeassistant/docker-compose.yml 
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: "ghcr.io/home-assistant/home-assistant:stable"
+    volumes:
+      # This points Docker directly to the directory you created
+      - /opt/homeassistant/config:/config
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - PUID=998
+      - PGID=997
+      - TZ=America/Los_Angeles
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+
+  mosquitto:
+    container_name: mosquitto
+    image: eclipse-mosquitto:latest
+    restart: unless-stopped
+    network_mode: host
+    user: "1883:1883"
+    volumes:
+      - /opt/mosquitto/config:/mosquitto/config
+      - /opt/mosquitto/data:/mosquitto/data
+      - /opt/mosquitto/log:/mosquitto/log
+    environment:
+      - TZ=America/Los_Angeles
+```
+
+I start it as follows:
+
+```
+cd /opt/homeassistant
+docker compose up -d
+```
+
+At this point, take some time to familiarize yourself with the basics of
+Home Assistant.  There are many youtube videos out there that will help
+with this.
+
+Finally you need to add MQTT to Home Assistant:
+
+1. Open your Home Assistant web interface and go to Settings > Devices & services.
+2. Click Add Integration in the bottom right corner.
+3. Search for MQTT and select it from the list.
+4. Enter your connection details on the configuration screen.  Mine looks
+   like this:
+
+![mqqt setup](img/mqtt_setup.png)
+
+### Running the python script
+
+You can start by running it in a terminal (I suggest
+[screen](https://www.gnu.org/software/screen/manual/screen.html) or
+[tmux](https://github.com/tmux/tmux/wiki)) but will want to add it as a system
+service eventually so that it will start when the computer starts.
+
+Installing it and running it is similar to the console logger used above:
+
+    cd pc_receiver/mosquito_broker/
+    ./venv_setup.sh
+    . env/bin/activate
+    SERIAL_PORT=/dev/ttyUSB0 ./mosquito_broker.py
+
+### Verfiying the Dataflow
+
+Now you can go to Home Assistant: Setting -> Devices and Services -> MQTT and
+click the gear by localhost:
+
+![mqtt setting](img/mqtt_settings.png)
+
+at the bottom of the next page is a "Listen to Topic" section.  You can click on
+"start listening" and see if messages from your sensor start coming in.  Here
+is a sample of mine (note that I have 3 mqtt devices total):
+
+![mqtt listen](img/mqtt_listen.png)
+
+Note that a motion sensor that is not detecting motion will only send a packet
+every 180 seconds so don't assume an issue right away if you don't see anything
+immediately.
+
+### Configuring the Sensor
+
+There is probably a way to configure a sensor from the Home Assistant UI, but
+I just used the yaml definitions.  Here is the relevant section of
+configurations that I placed in the file
+`/opt/homeassistant/config/configuration.yaml`:
+
+```
+mqtt:
+  binary_sensor:
+    - name: "Driveway Motion"
+      state_topic: "home/MOTION0/state"
+      unique_id: "driveway_motion"
+      json_attributes_topic: "home/MOTION0/attributes"
+      value_template: >-
+        {{ 'ON' if value in ['MOTION_STARTED', 'MOTION_HELD'] else 'OFF' }}
+      device_class: motion
+      off_delay: 60
+      expire_after: 1200
+```
+
+Note that you'll need to reload the home assistant configuration for your change
+to take effect.  This can be done from Settings -> Tools.
+
+Now you can goto Setting -> Devices and Services and click the "Entities" tab
+at the top of the window.  Somewhere in that list, should be the "Driveway Motion"
+sensor added by the YAML configuration above:
+
+![entities](img/entities.png)
+
+Click on it to see some history and details:
+
+![driveway motion](img/driveway_motion.png)
+
+### Using the Sensor
+
+The rest is up to you.  I can show you what I did and how I did it as a starting
+point.  First, I decided to add the state of the sensor to a custom dashboard,
+which I also made the default (I found that the default dashboard didn't play
+nice with my efforts):
+
+![custom overview](img/custom_overview.png)
+
+I also created an automation rule to automatically turn on my porch lights
+when motion is detected.  The details of automation are beyond the scope of
+this guide (and I'm not familiar with the detail enough to explain them),
+but here is my configuration which works fine.  This lives in `/opt/homeassistant/config/automations.yaml`:
+
+
+```
+- id: '1791324924842'
+  alias: Activate Porch Light
+  description: Activates the porch light on motion only between sunset and sunrise if not already on
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.driveway_motion
+      from: 'off'
+      to: 'on'
+  conditions:
+    - condition: state
+      entity_id: sun.sun
+      state: below_horizon
+    - condition: state
+      entity_id: light.living_room_porch_light
+      state: 'off'
+  actions:
+    - alias: Turn on the light
+      action: light.turn_on
+      target:
+        entity_id: light.living_room_porch_light
+    - alias: Wait until there is no motion from device
+      wait_for_trigger:
+        trigger: state
+        entity_id: binary_sensor.driveway_motion
+        from: 'on'
+        to: 'off'
+    - alias: Wait the number of seconds that has been set
+      delay: 120
+    - alias: Turn off the light
+      action: light.turn_off
+      target:
+        entity_id: light.living_room_porch_light
+  mode: restart
+  max_exceeded: silent
+```
+
+This rule will turn on the porch light if motion is detected but only if
+the sun has set and the light is not already on.  Once on, it will
+stay on until no motion is detected for 120 seconds, then it will shut the
+light off.
+
+Like most things in the world of Home Assistant, there are a lot of guides
+and tutorials out there for making the automations you want.
