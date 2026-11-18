@@ -14,7 +14,7 @@ testing on your own to cover the differences.
 Finally, I will talk about how to read sensor data from Python scripts and
 how to route sensor data into Home Assistant through MQTT broadcasts.
 
-![motion sensor](img/motion_sensor.jpg)
+![motion sensor](img/mounted_sensor.jpg)
 
 ![hub](img/hub.jpg)
 
@@ -622,7 +622,7 @@ a 45 degree angle.  I used a double ball jointed mount to make it easy to
 change the angle of the sensor for fine tuning.  Adding small peices of
 electrical tape to block off parts of the lens is another option.
 
-![final mounting](img/final_mounting.jpg)
+![mounted sensor](img/mounted_sensor.jpg)
 
 ## Building a Permanent Receiver
 
