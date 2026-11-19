@@ -562,6 +562,8 @@ The build is simple. Here is the schematic:
   - Connect GND to the - rail
   - Connect the signal pin to D0 on the Wio E5-mini
 
+![on a breadboard](img/on_a_breadboard.jpg)
+
 Now you need to power it.  There are several options at this early stage.  Choose
 one:
 
@@ -571,6 +573,55 @@ one:
 - Connect 2 AA batteries to the appropriate + and - rails.  Note that if you do
   this, you'll need to add some capacitors to prevent the AM312 from false
   triggering.  Around 100 uF should be plenty.
+
+#### Reducing Power Usage
+
+Using the [Power Profiler Kit 2](https://www.adafruit.com/product/5048), I was
+able to determine the idle current usage at ~480 uA and active power usage
+at 60 mA.  Active power usage occurs for ~70ms.  Assuming we send out a "ping"
+every 180 seconds and detect motion 25 times per day.  That would be:
+
+```
+86400 / 180 + 25 = 505 tranmissions per day.
+0.070 * 505 = 35.35 seconds per day transmitting.
+60 * 35.35 / 3600 = 0.589 maH per day to transmit
+```
+
+Now to look at the idle time:
+
+```
+86400 - 30.3 = 86369.7 seconds per day idle
+0.480 * 86369.7 / 3600 = 11.5 maH per day in idle
+```
+
+Thus we use `11.5 + 0.589 = 12.1 maH` per day on an unmodded board.  A pair a energizer
+ultimate lithium batteries can hold ~3000 mAh so we can expect a battery
+life of around `3000 / 12.1 = 248 days` of battery life.
+
+but we can do much better than that with a mod!  It turns out that most of
+the power consumed is backfeeding through Wio-E5 USB to serial chip.  If we
+remove the voltage refulator and diode from the board, **idl power consumption is
+reduced from 480 uA to 2.1 uA**.  Here is a before and after photo
+of the mod:
+
+![wio before mod](img/wio_before_mod.jpg)
+![wio after mod](img/wio_after_mod.jpg)
+
+To remove the chips, you can use a soldering iron or hot air gun (I used hot air).
+If it looks too risky for you, you can always use more or bigger batteries as
+the overall savings will only be a couple of dollars per year, practically-speaking.
+
+Anyway, with the new power measurement, our new idle usage is:
+
+```
+0.0021 * 86369.7 / 3600 = 0.050 maH per day in idle
+```
+
+Assuming our transmit power is the same (it will actually be ever slightly lower
+but not enough to matter) we get ```3000 / (0.589 + 0.050) = 4629 days```.  That's
+around 12.6 years!  Of course I would be surprised if we get to 12.6 due to
+temperature changes or other diffrences but it's safe to say that we should
+get quite a lot of life before needing to change batteries.
 
 #### Permanent build
 
@@ -585,7 +636,8 @@ Note that the "STLink" header is for convienent programming. You can omit it if
 you don't plan on reprogramming the chip (it will still be possible but less
 convienent)
 
-Here is my final build:
+Here is my final build (note the sensor is covered with an orange cap for
+testing and was removed later):
 
 ![motion_sensor_build](img/motion_sensor_build.jpg)
 
@@ -633,7 +685,7 @@ at `pc_receiver/3d_printed_case/export/case.stl`.  There is also an OpenSCAD
 model of the same case at `pc_receiver/3d_printed_case/case.scad` if you
 want to customize it.
 
-![3D Printed case]()
+![3D Printed case](img/3d_printed_case.jpg)
 
 ## Home Assistant Integration
 
