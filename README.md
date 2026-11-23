@@ -1,15 +1,16 @@
 # Long Range Battery-Powered Sensors Using LoRA P2P
 
 Here I talk about how to build sensors that use LoRA P2P.  The motion sensor
-I will speak specifically about can last a decode or more on 2 AA lithium
+I will speak specifically about can last a decade or more on 2 AA lithium
 batteries and has a couple hundred meters of range.  It's also easy
 to increase the transmission power to get kilometers of range in trade for
 a little less battery life (but still several years).
 
-I will be talking about using the Wio E5 mini which can draw as little as
-2 uA in deep sleep after removing a couple of chips. Alternate chip are,
-of course, usable but you'll need to do a little more investigation and
-testing on your own to cover the differences.
+I will be using the Wio E-5 mini developement board which features an ARM
+Cortex-M4 and SX126x LoRA transciever embedded on the same chip. It can draw as little as 2 uA in
+deep sleep after removing it voltage regulator chip. Alternate chips are, of course,
+usable but you'll need to do a little more investigation and testing on your own
+to cover the differences.
 
 Finally, I will talk about how to read sensor data from Python scripts and
 how to route sensor data into Home Assistant through MQTT broadcasts.
@@ -35,23 +36,19 @@ Home Automation is having a set of sensors, such as:
 - door open/closed
 - temperature, humidity, wind
 - cameras and microphones
-- soil moisture
-- status of heater, ac, sump pump
 - electricity usage
-- cat bowl fill level
 - etc...
 
-ending data to a centralized computer.  This computer is configured to apply
+sending data to a centralized computer.  This computer is configured to apply
 sensor data to a set of rules and "automate" actions.  For example:
 
-- turning on some lights
-- turning water on/off
+- turning on lights
 - sending an email or text message
 - building nice charts and graphs
 
 The "computer" can be one of several things
 
-- Consumer-oriented product such as Google Home, Amazon Alexa, Samsung Smart
+- Consumer-packaged product such as Google Home, Amazon Alexa, Samsung Smart
   things, etc.
 - Home Assistant installed on a running Linux server, installed on a
   Raspberry-PI-like device, or bought as a prebuilt home applicance 
@@ -61,9 +58,9 @@ The "computer" can be one of several things
 This guide will talk about Home Assistant and touch on home-rolled scripts in
 the process.  Home Assistant has the following nice features:
 
-- You data is kept in your home and not sent to a cloud server that might
+- Your data is kept in your home and not sent to a cloud server that might
   get hacked, lost or used in some way that you might not approve of
-- No internet access if needed for the system to function
+- No internet access is needed
 - It supports a wide variety of devices and protocols and it's (relatively)
   easy to add your own
 - It's free, open source, and popular
@@ -73,8 +70,9 @@ guides and videos that focus on that topic specifically.
 
 ### Communication Protocols
 
-There are many ways to send data from a sensor to your home automation computer.
-Here I cover just enough of the basics to understant where LoRA P2P fits in.
+There are many protocols that can send data from a sensor to your home
+automation computer.  Here I cover just enough of the basics to understant where
+LoRA P2P fits in.
 
 | Protocol | Speed       | Range  | Pros                    | Cons                            |
 |----------|-------------|--------|-------------------------|---------------------------------|
@@ -83,20 +81,21 @@ Here I cover just enough of the basics to understant where LoRA P2P fits in.
 | Zigbee   | 250 Kbps    | 10-30m | low power, Inexpensive  | mesh needed for range           |
 | Threads  | 250 kbps    | 10-30m | low power, open standard| mesh needed for range           |
 | Z-Wave   | 100 kbps    | 3000m  | low power, high range   | closed, fading ecosystem        |
-| LoRA     | 11-50 kbps  | 15000m | low power, high range   | low bitrate                     |
+| LoRA     | 11-50 kbps  | 15000m | low power, very high range   | low bitrate                     |
 
 Note that most protocols above can support a "mesh" network, where devices can echo
-signals from one another for better range.
+signals from one another for increased range.
 
-In this project, we choose LoRA with its benefits of very low power and very high
-range.  With LoRA you can make tradeoffs between transmit power, bit rate, and
-range to meet the application you are tailoring it for.  In out project, we
-are minimizing power use for 10+ years of battery life with 2 AA lithium batteries
-and a range of ~200m.  These setting can easily be changed if we change our mind.
+In this project, we choose LoRA with its benefits of very low power and very
+high range.  With LoRA you can make tradeoffs between transmit power, bit rate,
+and range to meet the application you are tailoring it for.  We will be are
+minimizing power use for 10+ years of battery life with 2 AA lithium batteries
+and a range of ~200m.  These setting can easily be changed if we change our
+mind.
 
 ### More on LoRA
 
-LoRA typicalls runs around 900Mhz in the US but some variants can also run at
+LoRA usually broadcasts around 900Mhz in the US but some variants can choose
 2.4 Ghz.  LoRA uses "Chirp Modulation" which broadcasts messages over a smoothly
 varying frequency.  This essentially trades range for bandwidth.  LoRA can
 receive wireless signals at up to -130 dB which is a signal that is way too
@@ -124,8 +123,8 @@ many others as building on LoRA P2P is straight-forward.
 LorAWAN provides a open-standards way for LoRA devices to publish packets to the
 internet.  It requires a "LoRAWAN gateway" device (around $100) and internet
 connection.  If you are lucky, a LoRAWAN device is already in range of your
-sensors.  It is a safe choice for commercial applications and cases where there
-are many sensors.
+sensors.  It is a popular choice for commercial applications and cases where
+there are many sensors.
 
 ##### LoRA P2P
 
@@ -141,17 +140,17 @@ Meshtastic is a popular open-source communication system built using LoRA P2P.
 Meshtastic is designed to create a communication network where anyone with a
 meshtastic-flashed device can participate in and strengthen the network.
 Meshtastic can support sensors with the benefit of less programming needed, but
-it is not stricly designed for low-power or low-latency usecases.  For home
-automation, a mesh network is likely overkill as devices have plenty of range
-and is actually a downside due to extra power usage.
+it's design requires more power to listen for and rebroadcast message.  For a
+typical home automation setup, the extra power needed is a hinderance and the
+mesh network is of little benefit.
 
 ### Here, we'll be using LoRA P2P
 
 In this guide, I will be using LoRA P2P directly for excllent low-power and
 low-latency.  My approach is deliberately not a mesh network (for power savings)
-but decives can easly span even large properties without a problem.
+but devices can easly span even large properties (several km) without a problem.
 
-## Building Supplies
+# Building Supplies
 
 Of course, you can substitute anything and likely get something working
 with enough research / experimentation:
@@ -159,7 +158,10 @@ with enough research / experimentation:
 At least 2 [Wio
 E5-mini](https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/113990939/13926228)
 modules ($20 each):  One will connect to your home automation computer.  You'll
-then need one per sensor.
+then need one per sensor.  You might opt for the [base Lora E5
+module](https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/317990687/13572083)
+which is only $7 at the time of writing, but this version requires you to DIY an
+antenna solution and is an SMD part.
 
 ![wio e5 mini](img/wio_e5_mini.jpg)
 
@@ -168,7 +170,7 @@ antenna](https://www.amazon.com/DIYmalls-915MHz-Antenna-Connector-Pigtail/dp/B08
 ($2): The Wio E5-mini kits come with 20 cm SMA stick antennas.  You might opt
 for a small 3-5 cm stub antenna for the sensors to make them smaller.  You can
 also get "stick on" antennas that use the IPEX micro connector on the board
-(this rerquires moving a tiny resistor on the Wio-E5)
+(this requires moving a tiny resistor on the Wio-E5)
 
 ![stub antenna](img/stub_antenna.jpg)
 
@@ -182,8 +184,8 @@ relatively stable power to avoid false triggers.
 [2 AA Lithium
 batteries](https://www.amazon.com/Energizer-Ultimate-Lithium-Battery-Package/dp/B00EAKP8S0).
 Lithium is recommended for sensors becuase they handle cold weather and sudden
-current draws better than alkaline AA (which you can also make would if you
-really want to)
+current draws better than alkaline AA (which you can also make work if you
+need to)
 
 ![battery](img/aa_battery.jpg)
 
@@ -220,7 +222,7 @@ length for the wio e5 + antenna but a bit wider than needed.
 ![project box](img/project_box.jpg)
 
 [mounting hardware](https://www.amazon.com/dp/B0DKTCPDYQ): I went with a double
-ball joint to repositioning the motion sensor lens convienent.
+ball joint to make repositioning the AM312 sensor convienent.
 
 ![mounting hardware](img/mounting_hardware.jpg)
 
@@ -232,9 +234,9 @@ eveything freehand, it should be OK.
 
 ![perf board](img/perf_board.jpg)
 
-### Suggested Tools
+## Suggested Tools
 
-All tools listed below are optional as there are many valid approached. The
+All tools listed below are optional as there are many valid approaches. The
 circuit can be even easily built on a breadboard.
 
 - **Breadboard** For initial testing.
@@ -252,26 +254,27 @@ circuit can be even easily built on a breadboard.
   box and sealing it with plastic bonder.
 - **Multimeter** A basic electronics debugging/verification tool.
 
-### Luxury Tools
+## Luxury Tools
 
 [Power Profiler Kit 2](https://www.adafruit.com/product/5048) ($100): This tool
 will let you easily see how much power your device is using and estimate battery
-life.  This can also be done with a multimeter using a more burdensome and
-error-prone process which I'll summarize later. If you follow my recipe exactly,
-you should get good battery life but it only takes one leaky component or code
-bug to reduce battery life substantially.
+life.  This can also be done with a multimeter but you'll need to measure
+sleep mode and transmit mode separately and will need to work around the
+voltage drop that can occur during the transistion from sleep to non-sleep mode.
+
+
+A third option is to follow this guide closely and hope for a similar result.
 
 ![ppk2](img/ppk2.jpg)
 
-## Getting Started - "Hello" between your Wio-e5 minis
+# Getting Started - "Hello" between your Wio-e5 minis
 
 First thing I suggest is sending a "hello" message from one Wio-e5 mini to the
-other one.  This will give you that first step of confidence and it can be
-fun to test things like range.
+other one.  This will give you some early success and allow you to experiment
+with things like range.  No programming is required for this step!
 
-We will use the AT interface.  No programming required.  Just plug the boards
-into your computer.  You can do it on a single computer but two will allow you
-to separate the boards.
+We will use the AT interface.  Just plug the boards into your computer.  You can
+do it on a single computer but two will allow you to separate the boards.
 
 Plug in a board and start a terminal emulation program.
 
@@ -280,7 +283,7 @@ Plug in a board and start a terminal emulation program.
 In Linux, you can
 use `minicom` or `screen`.  Every operating system will have a free option
 you can choose.  You will connect to the board using 9600 baud with 8N1 serial
-setting (the usual).  On my PC minicom command to connect in Linux is:
+setting.  On my PC, the `minicom` command to connect in Linux is:
 
     minicom -b 9600 -D /dev/ttyUSB0
 
@@ -327,7 +330,7 @@ then use `screen` to connect:
 
 You probably want to turn on local echo in yor terminal.  If you leave it off,
 it will still work but your own keystrokes will be invisible.  Start with
-a basic vrification:
+a basic verification:
 
     AT
 
@@ -385,11 +388,11 @@ I used my Raspberry PI 400 and placed my instructions in
 
 ### Load Firmware
 
-Next, we will use the same ST link solution as above to program the
-sensor firmware.  The firmware is located at `sensors/motion`.  If you want
-to take smaller steps, you can do `examples/blink` first.  In either case,
-I have the project setup using Platform IO and Visual Studio Code.  To go this
-path, you install Visal Studio Code, install the Platform IO extnsion, then
+Next, we will use the same ST link solution as above to program the sensor
+firmware.  The firmware is located at `sensors/motion`.  If you want to take
+smaller steps, you can do `examples/blink` first.  In either case, I have the
+project setup using Platform IO and Visual Studio Code.  To follow in my
+footsteps, install Visual Studio Code, install the Platform IO extension, then
 open `sensors/motion` as a folder.  All of this software is free.
 
 Next, youi need to tell Visual Studio that you "trust" the project and
@@ -422,21 +425,21 @@ If you already got the RDP removed in the previous step, you can look at what
 was used there.
 
 Depending on what firmware you have loaded, you might be catching the chip in
-it's deep sleep mode (which wil cause the upload to faile).  In that case, you
+it's deep sleep mode (which wil cause the upload to fail).  In that case, you
 might need to hold the BOOT button to work around the upload.  The firware we
 will be uploaded avoids sleep mode for the first 30 seconds to make programming
 the chip easier.
 
 Once the motion firmware is loaded, it will start sending messages, even if
-there is no sensor connected yet.  I will send a "ping" message every 10 seconds
+there is no sensor connected yet.  A "ping" message is sent every 10 seconds
 for 10 minutes before dropping to a message every 3 minutes.
 
 ### Moving the Receiver to Python
 
-The software we will be using the default AT command firmware, interacting
-with it using Python scripts.  I have one that simply
-logs received messages and another one that will publish MQTT messages for
-Home Assistant. Let's start with the logging one.
+The final receiver software we will use is a Python script that drives the AT
+command firmware the same was as was done in the terminal above.  I have one
+that simply logs received messages and another one that will publish MQTT
+messages for Home Assistant. Let's start with the logging one.
 
 I'll be explaining this assuming Linux / Raspberry Pi.  It should also work for
 mac.  If using Windows, you'll need to open up `venv_setup.sh` and issue the
@@ -505,7 +508,7 @@ motion sensor but, lets hypotetically say that someone wants to know what
 your motion sensor is reporting or send fake motion detector messages.  Without
 AES encryption, there will be less hurdles for them to make it happen.
 
-To use AES encryption, you'll need a key. A key is any 32-character hex string.
+To use AES encryption, you'll need a key. A key is any 16-byte hex string.
 You can create your own but I have a script that will create one for you.
 
 ```
@@ -565,9 +568,9 @@ The build is simple. Here is the schematic:
 ![on a breadboard](img/on_a_breadboard.jpg)
 
 Now you need to power it.  There are several options at this early stage.  Choose
-one:
+ONE:
 
-- Connect the Wio-E5 mini to USB OR
+- Connect the USB port
 - Connect any 3.3V output, such as the one frm your STLink / Rasperry Pi to the
   + rail and the GND to the - rail
 - Connect 2 AA batteries to the appropriate + and - rails.  Note that if you do
@@ -600,7 +603,7 @@ life of around `3000 / 12.1 = 248 days` of battery life.
 
 but we can do much better than that with a mod!  It turns out that most of
 the power consumed is backfeeding through Wio-E5 USB to serial chip.  If we
-remove the voltage refulator and diode from the board, **idl power consumption is
+remove the voltage refulator and diode from the board, **idle power consumption is
 reduced from 480 uA to 2.1 uA**.  Here is a before and after photo
 of the mod:
 
@@ -632,9 +635,8 @@ The dimensions are 40x55mm:
 
 ![layout](img/layout.png)
 
-Note that the "STLink" header is for convienent programming. You can omit it if
-you don't plan on reprogramming the chip (it will still be possible but less
-convienent)
+Note that the "STLink" header is for convienent programming. You probably wont
+need it.
 
 Here is my final build (note the sensor is covered with an orange cap for
 testing and was removed later):
@@ -658,10 +660,8 @@ Some Notes:
 
 ### Testing
 
-For initial sensor testing, you can use the teminal serial method described in
-the previous section.  Once you see `+TEST: RX "..."` style
-messages coming in, you can switch to the Python-based receiver described in the
-next section.
+For initial sensor testing, you can use the teminal serial method or python
+logging script described above.
 
 ### Final Mounting
 
@@ -679,8 +679,7 @@ electrical tape to block off parts of the lens is another option.
 ## Building a Permanent Receiver
 
 Your receiver hardware is already working as it's just a unmodified Wio-E5 mini
-with factory-loaded firmware!  This project will be using the Wio-E5 mini
-in AT command mode.  If you want to add a 3D printed case, I have one
+with factory-loaded firmware!  If you want to add a 3D printed case, I have one
 at `pc_receiver/3d_printed_case/export/case.stl`.  There is also an OpenSCAD
 model of the same case at `pc_receiver/3d_printed_case/case.scad` if you
 want to customize it.
@@ -699,7 +698,7 @@ incoming messages.
 MQTT packets with a mosquito daemon, usually running on the same machine.
 3. Home Assistant can be easily configured to talk to the mosquito daemon
 and represent it's messages into sensors.
-4. Now that we have a sensor in Home Assistant, we can contruct dashboards
+4. Now that we have a sensor in Home Assistant, we can construct dashboards
 and automations (e.g. turn on a light) just the same as any other sensor.
 
 ### Installing Home Assistant and the Mosquito Broker
@@ -774,7 +773,7 @@ Finally you need to add MQTT to Home Assistant:
 You can start by running it in a terminal (I suggest
 [screen](https://www.gnu.org/software/screen/manual/screen.html) or
 [tmux](https://github.com/tmux/tmux/wiki)) but will want to add it as a system
-service eventually so that it will start when the computer starts.
+service eventually so that it will start automatically when the computer boots.
 
 Installing it and running it is similar to the console logger used above:
 
@@ -797,13 +796,13 @@ is a sample of mine (note that I have 3 mqtt devices total):
 ![mqtt listen](img/mqtt_listen.png)
 
 Note that a motion sensor that is not detecting motion will only send a packet
-every 180 seconds so don't assume an issue right away if you don't see anything
+every 180 seconds so don't assume an problem right away if you don't see anything
 immediately.
 
 ### Configuring the Sensor
 
 There is probably a way to configure a sensor from the Home Assistant UI, but
-I just used the yaml definitions.  Here is the relevant section of
+I just used the yaml configuration files.  Here is the relevant section of
 configurations that I placed in the file
 `/opt/homeassistant/config/configuration.yaml`:
 
@@ -845,7 +844,7 @@ nice with my efforts):
 
 I also created an automation rule to automatically turn on my porch lights
 when motion is detected.  The details of automation are beyond the scope of
-this guide (and I'm not familiar with the detail enough to explain them),
+this guide (and I'm not familiar with the details enough to explain them),
 but here is my configuration which works fine.  This lives in `/opt/homeassistant/config/automations.yaml`:
 
 
