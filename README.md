@@ -1,5 +1,8 @@
 # Long Range Battery-Powered Sensors Using LoRA P2P
 
+[![Watch the video](img/youtube_thumbnail.jpg)](https://youtu.be/65361lmde6k)
+Click above to watch the video.
+
 Here I talk about how to build sensors that use LoRA P2P.  The motion sensor
 I will speak specifically about can last a decade or more on 2 AA lithium
 batteries and has a couple hundred meters of range.  It's also easy
